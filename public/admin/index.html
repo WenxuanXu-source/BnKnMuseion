@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>藏書管理 · Wenxuan Xu's Museion</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://api.github.com https://openlibrary.org https://www.googleapis.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="theme-color" content="#f3ecdc">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script type="module" src="/js/admin.js"></script>
+</head>
+<body>
+  <section class="auth-shell" id="auth-view">
+    <div class="auth-card">
+      <a class="auth-brand" href="/">
+        <img src="/assets/brand-icon.png" alt="" width="52" height="52">
+        <span>Wenxuan Xu's Museion</span>
+      </a>
+      <p class="eyebrow">The librarian’s room</p>
+      <h1 id="auth-title">打開管理後台</h1>
+      <p class="auth-note" id="auth-note">輸入管理密碼，整理書架、藏書與版本資料。</p>
+      <div class="auth-mode-switch" role="tablist" aria-label="管理後台模式">
+        <button type="button" data-auth-mode="repository" role="tab" aria-selected="true">GitHub 倉庫</button>
+        <button type="button" data-auth-mode="local" role="tab" aria-selected="false">本地密碼</button>
+      </div>
+      <form id="github-auth-form" autocomplete="off" hidden>
+        <label class="field">
+          <span>GitHub 倉庫</span>
+          <input id="github-repo" name="repository" placeholder="owner/repository" required autocomplete="off">
+        </label>
+        <div class="form-grid two">
+          <label class="field">
+            <span>分支</span>
+            <input id="github-branch" name="branch" value="main" required autocomplete="off">
+          </label>
+          <label class="field">
+            <span>藏書 JSON 路徑</span>
+            <input id="github-path" name="path" value="public/api/library" required autocomplete="off">
+          </label>
+        </div>
+        <label class="field">
+          <span>Fine-grained GitHub PAT</span>
+          <input id="github-token" name="token" type="password" required autocomplete="off">
+        </label>
+        <label class="checkbox-field">
+          <input id="github-remember" name="remember" type="checkbox">
+          <span>在這台裝置記住 7 天（預設只保留到分頁關閉）</span>
+        </label>
+        <p class="auth-note compact">Token 只在此瀏覽器使用，不會送到 Museion 伺服器。請只授權此倉庫的 Contents: Read and write；儲存會建立 GitHub commit，並由 Pages 重新部署。</p>
+        <p class="form-error" id="github-auth-error" role="alert" hidden></p>
+        <button class="button primary full" id="github-auth-submit" type="submit">連接 GitHub 並載入藏書</button>
+      </form>
+      <form id="auth-form" autocomplete="on" hidden>
+        <label class="field">
+          <span>管理密碼</span>
+          <input id="auth-password" name="password" type="password" minlength="12" required autocomplete="current-password">
+        </label>
+        <label class="field" id="confirm-field" hidden>
+          <span>再次輸入密碼</span>
+          <input id="auth-confirm" name="confirm" type="password" minlength="12" autocomplete="new-password">
+        </label>
+        <p class="form-error" id="auth-error" role="alert" hidden></p>
+        <button class="button primary full" id="auth-submit" type="submit">登入</button>
+      </form>
+      <a class="back-link" href="/">← 回到書房</a>
+    </div>
+  </section>
+
+  <div class="admin-app" id="app-view" hidden>
+    <header class="admin-header">
+      <a class="admin-brand" href="/">
+        <img src="/assets/brand-icon.png" alt="" width="38" height="38">
+        <span><strong>藏書管理</strong><small>Wenxuan Xu's Museion</small></span>
+      </a>
+      <div class="header-actions">
+        <span class="repository-status" id="repository-status" hidden></span>
+        <a class="button ghost small" href="/" target="_blank" rel="noreferrer">查看書房</a>
+        <button class="button ghost small" id="export-button" type="button">匯出 JSON</button>
+        <button class="button ghost small" id="logout-button" type="button">登出</button>
+      </div>
+    </header>
+
+    <div class="admin-layout">
+      <nav class="admin-nav" aria-label="管理選單">
+        <button type="button" data-view="overview" class="is-active">總覽</button>
+        <button type="button" data-view="shelves">書架格子</button>
+        <button type="button" data-view="books">藏書</button>
+        <button type="button" data-view="ornaments">小物件</button>
+        <button type="button" data-view="verify">版本核驗</button>
+      </nav>
+
+      <main class="admin-main">
+        <section class="admin-view" id="view-overview" data-view-panel="overview">
+          <div class="view-heading">
+            <div><p class="eyebrow">Library at a glance</p><h1>書房總覽</h1></div>
+            <button class="button primary" type="button" data-add-book>新增藏書</button>
+          </div>
+          <div class="metric-grid">
+            <div class="metric"><strong id="metric-books">—</strong><span>藏書總數</span></div>
+            <div class="metric"><strong id="metric-verified">—</strong><span>版本已核驗</span></div>
+            <div class="metric"><strong id="metric-shelves">—</strong><span>書架格子</span></div>
+            <div class="metric"><strong id="metric-animals">—</strong><span>小物件</span></div>
+          </div>
+          <div class="notice" id="data-notice" hidden></div>
+          <div class="overview-grid">
+            <article class="panel">
+              <div class="panel-heading"><h2>版本核驗進度</h2><button class="text-button" type="button" data-goto="verify">開始核驗 →</button></div>
+              <div class="progress-track"><span id="verification-progress"></span></div>
+              <p class="muted" id="verification-summary">—</p>
+            </article>
+            <article class="panel">
+              <div class="panel-heading"><h2>書架分布</h2><button class="text-button" type="button" data-goto="shelves">管理格子 →</button></div>
+              <div class="shelf-summary" id="shelf-summary"></div>
+            </article>
+          </div>
+          <article class="panel">
+            <div class="panel-heading"><h2>最近更新的藏書</h2><button class="text-button" type="button" data-goto="books">查看全部 →</button></div>
+            <div class="simple-list" id="recent-books"></div>
+          </article>
+        </section>
+
+        <section class="admin-view" id="view-shelves" data-view-panel="shelves" hidden>
+          <div class="view-heading">
+            <div><p class="eyebrow">The bookcase</p><h1>書架格子</h1><p class="muted">格子位置會直接影響全景書架的布局。</p></div>
+            <button class="button primary" type="button" data-add-shelf>新增格子</button>
+          </div>
+          <div class="shelf-card-grid" id="shelf-card-grid"></div>
+        </section>
+
+        <section class="admin-view" id="view-books" data-view-panel="books" hidden>
+          <div class="view-heading">
+            <div><p class="eyebrow">The collection</p><h1>藏書</h1><p class="muted">每本書只保留一個主色；書脊書名可使用原語言。</p></div>
+            <button class="button primary" type="button" data-add-book>新增藏書</button>
+          </div>
+          <div class="filter-bar">
+            <label class="search-field"><span class="sr-only">搜尋藏書</span><input id="book-search" type="search" placeholder="搜尋書名、著者、ISBN…"></label>
+            <label><span class="sr-only">依格子篩選</span><select id="book-shelf-filter"><option value="">全部格子</option></select></label>
+            <label><span class="sr-only">依核驗狀態篩選</span><select id="book-status-filter"><option value="">全部核驗狀態</option><option value="verified">已核驗</option><option value="needs-review">需要覆核</option><option value="unverified">待核驗</option><option value="demo">示範資料</option></select></label>
+            <span class="result-count" id="book-result-count"></span>
+          </div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>書名</th><th>著者</th><th>格子</th><th>ISBN</th><th>核驗</th><th>排序</th><th><span class="sr-only">操作</span></th></tr></thead><tbody id="books-table-body"></tbody></table></div>
+        </section>
+
+        <section class="admin-view" id="view-ornaments" data-view-panel="ornaments" hidden>
+          <div class="view-heading">
+            <div><p class="eyebrow">Small residents</p><h1>小物件與動物</h1><p class="muted">放在格子裡的小動物會在展開格子後出現；頂層擺設則會留在全景書架上。</p></div>
+            <button class="button primary" type="button" data-add-ornament>新增小物件</button>
+          </div>
+          <div class="ornament-grid" id="ornament-grid"></div>
+        </section>
+
+        <section class="admin-view" id="view-verify" data-view-panel="verify" hidden>
+          <div class="view-heading">
+            <div><p class="eyebrow">Edition checking</p><h1>版本核驗</h1><p class="muted">ISBN 只識別版本，不會自動證明書目資料完整或正確。</p></div>
+          </div>
+          <div class="verification-layout">
+            <article class="panel lookup-panel">
+              <h2>以 ISBN 查詢候選版本</h2>
+              <form id="standalone-lookup-form" class="lookup-form">
+                <input name="isbn" aria-label="ISBN" placeholder="例如 9780156012195" required>
+                <button class="button primary" type="submit">查詢候選</button>
+              </form>
+              <div class="lookup-message" id="lookup-message" role="status"></div>
+              <div class="candidate-list" id="standalone-candidates"></div>
+            </article>
+            <article class="panel checklist-panel">
+              <h2>標記「已核驗」前</h2>
+              <ul class="check-list">
+                <li>核對實體書的書名、副書名與原書名。</li>
+                <li>核對著者、譯者及語言，不猜填譯者。</li>
+                <li>核對出版社、出版地、出版年與版次。</li>
+                <li>核對 ISBN 屬於手中這一版，而非同名的另一版。</li>
+                <li>核對頁數或物理描述，並記錄資料來源。</li>
+              </ul>
+              <p class="muted">套用候選資料後只會標為「需要覆核」；你仍須逐項確認，才能改為「已核驗」。</p>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog class="form-dialog shelf-dialog" id="shelf-dialog">
+    <form id="shelf-form">
+      <div class="dialog-heading"><div><p class="eyebrow">Bookcase compartment</p><h2 id="shelf-dialog-title">新增格子</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="關閉">×</button></div>
+      <input type="hidden" name="id">
+      <div class="form-grid two">
+        <label class="field"><span>格子名稱</span><input name="name" maxlength="120" required></label>
+        <label class="field"><span>參考照片路徑或網址</span><input name="referencePhoto" maxlength="500" placeholder="/photos/shelf-01.JPG"></label>
+        <label class="field full"><span>說明</span><textarea name="description" rows="3" maxlength="1000"></textarea></label>
+        <label class="field"><span>第幾列</span><input name="row" type="number" min="1" max="50" required></label>
+        <label class="field"><span>第幾欄</span><input name="column" type="number" min="1" max="50" required></label>
+        <label class="field"><span>跨列數</span><input name="rowSpan" type="number" min="1" max="10" value="1" required></label>
+        <label class="field"><span>跨欄數</span><input name="columnSpan" type="number" min="1" max="10" value="1" required></label>
+        <label class="checkbox-field full"><input name="isPlaceholder" type="checkbox"><span>這是示範格子，尚未依照片核對</span></label>
+      </div>
+      <p class="form-error" data-form-error hidden></p>
+      <div class="dialog-actions"><button class="button ghost" type="button" data-close-dialog>取消</button><button class="button primary" type="submit">儲存格子</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="form-dialog book-dialog" id="book-dialog">
+    <form id="book-form">
+      <div class="dialog-heading"><div><p class="eyebrow">Bibliographic record</p><h2 id="book-dialog-title">新增藏書</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="關閉">×</button></div>
+      <input type="hidden" name="id">
+      <div class="book-form-layout">
+        <div class="book-form-fields">
+          <section class="form-section">
+            <h3>版本查詢</h3>
+            <div class="inline-lookup">
+              <label class="field"><span>ISBN-13 或 ISBN-10</span><input name="lookupIsbn" placeholder="輸入書上的 ISBN"></label>
+              <button class="button secondary" type="button" id="book-lookup-button">查詢候選</button>
+            </div>
+            <div class="lookup-message" id="book-lookup-message" role="status"></div>
+            <div class="candidate-list compact" id="book-candidates"></div>
+          </section>
+
+          <section class="form-section">
+            <h3>書名與著者</h3>
+            <div class="form-grid two">
+              <label class="field"><span>書名</span><input name="title" maxlength="500" required></label>
+              <label class="field"><span>書脊書名</span><input name="spineTitle" maxlength="500" placeholder="留空則使用書名"></label>
+              <label class="field"><span>原書名</span><input name="originalTitle" maxlength="500"></label>
+              <label class="field"><span>副書名</span><input name="subtitle" maxlength="500"></label>
+              <label class="field full"><span>著者（每行一位；可用「姓, 名」）</span><textarea name="authors" rows="3" placeholder="Murakami, Haruki"></textarea></label>
+              <label class="field full"><span>譯者（每行一位；沒有請留空）</span><textarea name="translators" rows="3" placeholder="Birnbaum, Alfred"></textarea></label>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <h3>出版與版本</h3>
+            <div class="form-grid two">
+              <label class="field"><span>ISBN-13</span><input name="isbn13" maxlength="17"></label>
+              <label class="field"><span>ISBN-10</span><input name="isbn10" maxlength="13"></label>
+              <label class="field"><span>出版社</span><input name="publisher" maxlength="300"></label>
+              <label class="field"><span>出版地</span><input name="publicationPlace" maxlength="300"></label>
+              <label class="field"><span>出版年</span><input name="publicationYear" maxlength="20"></label>
+              <label class="field"><span>出版日期</span><input name="publicationDate" maxlength="100"></label>
+              <label class="field"><span>版次</span><input name="edition" maxlength="300"></label>
+              <label class="field"><span>語言代碼</span><input name="language" maxlength="50" placeholder="zh / en / ja"></label>
+              <label class="field"><span>頁數</span><input name="pages" type="number" min="0" max="100000"></label>
+              <label class="field"><span>物理描述</span><input name="physicalDescription" maxlength="500"></label>
+              <label class="field"><span>叢書</span><input name="series" maxlength="300"></label>
+              <label class="field"><span>資料來源</span><input name="metadataSource" maxlength="200"></label>
+              <label class="field"><span>來源網址</span><input name="metadataSourceUrl" type="url" maxlength="1000"></label>
+              <label class="field"><span>最近核對時間</span><input name="metadataCheckedAt" maxlength="100" placeholder="2026-11-29"></label>
+              <label class="field"><span>版本核驗狀態</span><select name="verificationStatus"><option value="unverified">待核驗</option><option value="needs-review">需要覆核</option><option value="verified">已核驗</option><option value="demo">示範資料</option></select></label>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <h3>書架與閱讀</h3>
+            <div class="form-grid two">
+              <label class="field"><span>所在格子</span><select name="shelfId"><option value="">未歸格</option></select></label>
+              <label class="field"><span>格子內順序</span><input name="position" type="number" min="0" max="100000"></label>
+              <label class="field"><span>封面網址</span><input name="coverUrl" type="url" maxlength="1000"></label>
+              <label class="field"><span>數位閱讀狀態</span><select name="archiveStatus"><option value="planned">籌備中</option><option value="available">可閱讀</option><option value="unavailable">尚未數位化</option></select></label>
+              <label class="field full"><span>archive.wenxuanxu.uk 閱讀連結</span><input name="archiveUrl" type="url" maxlength="1000"></label>
+              <label class="field full"><span>藏書筆記</span><textarea name="notes" rows="4" maxlength="5000"></textarea></label>
+              <label class="checkbox-field full"><input name="isDemo" type="checkbox"><span>這是示範資料，不是實際藏書</span></label>
+            </div>
+          </section>
+        </div>
+
+        <aside class="spine-settings">
+          <h3>書脊預覽</h3>
+          <div class="spine-preview-stage"><div class="spine-preview" id="spine-preview"><span id="spine-preview-title">書名</span></div></div>
+          <label class="field"><span>唯一主色</span><input name="primaryColor" type="color" value="#8b9a7b"></label>
+          <label class="field"><span>書脊文字色</span><input name="textColor" type="color" value="#fffaf0"></label>
+          <label class="field"><span>高度（mm）</span><input name="height" type="number" min="80" max="500" value="220"></label>
+          <label class="field"><span>厚度（mm）</span><input name="thickness" type="number" min="12" max="160" value="38"></label>
+          <p class="muted">書脊只顯示書名；全景模式仍只顯示書格，放大後才可選書。</p>
+        </aside>
+      </div>
+      <p class="form-error" data-form-error hidden></p>
+      <div class="dialog-actions"><button class="button ghost" type="button" data-close-dialog>取消</button><button class="button primary" type="submit">儲存藏書</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="form-dialog ornament-dialog" id="ornament-dialog">
+    <form id="ornament-form">
+      <div class="dialog-heading"><div><p class="eyebrow">A small resident</p><h2 id="ornament-dialog-title">新增小物件</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="關閉">×</button></div>
+      <input type="hidden" name="id">
+      <div class="form-grid two">
+        <label class="field"><span>名稱</span><input name="name" maxlength="120" required></label>
+        <label class="field"><span>種類</span><select name="kind"><option value="bear">小熊</option><option value="rabbit">兔子</option><option value="cat">貓</option><option value="deer">鹿</option><option value="animal">其他動物</option><option value="plant">植物</option><option value="lamp">燈</option><option value="globe">地球儀</option><option value="other">其他</option></select></label>
+        <label class="field"><span>放置位置</span><select name="placement"><option value="shelf">格子內</option><option value="top">書架頂層</option></select></label>
+        <label class="field"><span>所屬格子</span><select name="shelfId"><option value="">不指定</option></select></label>
+        <label class="field full"><span>圖片網址</span><input name="imageUrl" type="url" maxlength="1000" placeholder="留空則使用內建動物插圖"></label>
+        <label class="field"><span>點擊動畫</span><select name="animation"><option value="bounce">跳一跳</option><option value="wave">揮手</option><option value="nod">點頭</option><option value="sway">搖一搖</option><option value="spin">轉圈</option></select></label>
+        <label class="field"><span>排序</span><input name="position" type="number" min="0" max="100000" value="0"></label>
+        <label class="field full"><span>問候語</span><input name="message" maxlength="300" placeholder="小熊說：慢慢看，不著急。"></label>
+      </div>
+      <p class="form-error" data-form-error hidden></p>
+      <div class="dialog-actions"><button class="button ghost" type="button" data-close-dialog>取消</button><button class="button primary" type="submit">儲存小物件</button></div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="admin-toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

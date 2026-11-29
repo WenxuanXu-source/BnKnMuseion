@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title">
+  <title id="title">小鹿</title>
+  <defs><linearGradient id="fur" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d7a56c"/><stop offset="1" stop-color="#a87348"/></linearGradient></defs>
+  <ellipse cx="82" cy="145" rx="43" ry="5" fill="#5b4a36" opacity=".13"/>
+  <ellipse cx="82" cy="106" rx="30" ry="34" fill="url(#fur)"/>
+  <path d="M66 135l-3 11M94 135l3 11" stroke="#7c5439" stroke-width="7" stroke-linecap="round"/>
+  <ellipse cx="80" cy="70" rx="31" ry="29" fill="url(#fur)"/>
+  <path d="M61 51c-9-13-8-27-3-34m42 34c9-13 8-27 3-34" fill="none" stroke="#765039" stroke-width="5" stroke-linecap="round"/>
+  <path d="M58 29l-10-9m13 17l-12-2M99 29l10-9m-13 17l12-2" stroke="#765039" stroke-width="3.5" stroke-linecap="round"/>
+  <ellipse cx="51" cy="73" rx="14" ry="9" fill="#c18a5b" transform="rotate(25 51 73)"/>
+  <ellipse cx="109" cy="73" rx="14" ry="9" fill="#c18a5b" transform="rotate(-25 109 73)"/>
+  <circle cx="69" cy="65" r="3" fill="#3f3026"/><circle cx="91" cy="65" r="3" fill="#3f3026"/>
+  <ellipse cx="80" cy="78" rx="6" ry="4" fill="#5a3e2e"/>
+  <path d="M80 82v5m0 0q-6 5-11 0m11 0q6 5 11 0" fill="none" stroke="#6c4934" stroke-width="2" stroke-linecap="round"/>
+  <g fill="#f3dfba"><circle cx="69" cy="98" r="4"/><circle cx="84" cy="104" r="4"/><circle cx="96" cy="96" r="4"/><circle cx="75" cy="115" r="3"/><circle cx="92" cy="115" r="3"/></g>
+  <path d="M116 140c8-14 17-15 23-12-4 10-11 15-23 12" fill="#7d936d"/>
+</svg>

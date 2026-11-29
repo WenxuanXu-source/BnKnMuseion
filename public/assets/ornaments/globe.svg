@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title">
+  <title id="title">地球儀</title>
+  <defs><linearGradient id="globe" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b7c9b0"/><stop offset="1" stop-color="#718e78"/></linearGradient></defs>
+  <ellipse cx="80" cy="145" rx="34" ry="5" fill="#5b4a36" opacity=".14"/>
+  <circle cx="80" cy="77" r="43" fill="url(#globe)"/>
+  <path d="M38 67c18 7 30-12 47-4 15 7 25 4 37-4M38 93c17-6 31 12 48 3 15-8 25-6 36 1M80 34c-17 16-17 70 0 86m0-86c17 16 17 70 0 86M43 49c23 8 51 8 74 0M43 105c23-8 51-8 74 0" fill="none" stroke="#e9e2c5" stroke-width="2" opacity=".75"/>
+  <path d="M57 102c-7-13 0-28 11-30 5-10 20-8 23 1 13 0 20 12 15 22-9 7-20 9-31 6z" fill="#d7c994" opacity=".85"/>
+  <path d="M51 119h58M80 120v19M62 139h36" stroke="#8b6a43" stroke-width="6" stroke-linecap="round"/>
+</svg>

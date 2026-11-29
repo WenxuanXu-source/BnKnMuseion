@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title">
+  <title id="title">小兔</title>
+  <defs><linearGradient id="fur" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffaf0"/><stop offset="1" stop-color="#ddcfb8"/></linearGradient></defs>
+  <ellipse cx="80" cy="143" rx="39" ry="6" fill="#5b4a36" opacity=".13"/>
+  <ellipse cx="80" cy="107" rx="36" ry="38" fill="url(#fur)"/>
+  <ellipse cx="59" cy="42" rx="14" ry="36" fill="url(#fur)" transform="rotate(-12 59 42)"/>
+  <ellipse cx="96" cy="39" rx="14" ry="38" fill="url(#fur)" transform="rotate(17 96 39)"/>
+  <ellipse cx="59" cy="42" rx="6" ry="25" fill="#d9a7a0" transform="rotate(-12 59 42)"/>
+  <ellipse cx="96" cy="39" rx="6" ry="26" fill="#d9a7a0" transform="rotate(17 96 39)"/>
+  <ellipse cx="78" cy="76" rx="39" ry="34" fill="url(#fur)"/>
+  <circle cx="65" cy="72" r="3" fill="#493b31"/><circle cx="91" cy="72" r="3" fill="#493b31"/>
+  <path d="M75 82l5 4 5-4" fill="#c98f8b"/>
+  <path d="M80 86v5m0 0c-4 4-9 3-11 0m11 0c4 4 9 3 11 0" fill="none" stroke="#6d5749" stroke-width="2" stroke-linecap="round"/>
+  <ellipse cx="53" cy="106" rx="10" ry="21" fill="url(#fur)" transform="rotate(20 53 106)"/>
+  <ellipse cx="108" cy="106" rx="10" ry="21" fill="url(#fur)" transform="rotate(-20 108 106)"/>
+  <ellipse cx="61" cy="137" rx="16" ry="9" fill="#eee2cc"/><ellipse cx="99" cy="137" rx="16" ry="9" fill="#eee2cc"/>
+  <circle cx="122" cy="117" r="10" fill="#f7f0e2"/>
+</svg>

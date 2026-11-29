@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wenxuan Xu's Museion</title>
+  <meta name="description" content="徐文軒的數位書房：身在外地，也能隨時走進藏書與小小動物的安靜角落。">
+  <meta name="theme-color" content="#f3ecdc">
+  <link rel="canonical" href="https://museion.wenxuanxu.uk/">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
+  <link rel="apple-touch-icon" href="/assets/brand-icon.png">
+  <link rel="stylesheet" href="/css/museion.css">
+  <script type="module" src="/js/library.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳至書房</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="Wenxuan Xu's Museion 首頁">
+        <img src="/assets/brand-icon.png" alt="" width="42" height="42">
+        <span class="brand-copy">
+          <strong>Wenxuan Xu</strong>
+          <span>museion.wenxuanxu.uk</span>
+        </span>
+      </a>
+      <nav class="main-nav" aria-label="主要導覽">
+        <a href="#shelves" class="is-active">書房</a>
+        <a href="#about">關於</a>
+        <a href="https://www.wenxuanxu.uk" target="_blank" rel="noreferrer">主網站</a>
+      </nav>
+      <a class="admin-link" href="/admin/" aria-label="打開藏書管理後台">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="1.5"></rect><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"></path></svg>
+        <span>管理</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="site-title">
+      <div class="plaque" id="site-title">
+        <span class="plaque-line-one">Wenxuan Xu's Museion</span>
+        <span class="plaque-line-two">museion.wenxuanxu.uk</span>
+      </div>
+      <p class="hero-note">把書房帶在身邊。人在遠方，也能推門進來，翻一本書，或和小動物待一會兒。</p>
+      <div class="hero-rule" aria-hidden="true"><span></span><i>✦</i><span></span></div>
+    </section>
+
+    <section class="stats" aria-label="藏書統計">
+      <div><strong id="stat-books">—</strong><span>本書</span></div>
+      <div><strong id="stat-shelves">—</strong><span>個格子</span></div>
+      <div><strong id="stat-verified">—</strong><span>本已核驗</span></div>
+      <div><strong id="stat-animals">—</strong><span>位小住客</span></div>
+    </section>
+
+    <section class="study-section" id="shelves" aria-labelledby="shelves-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">The digital study</p>
+          <h2 id="shelves-title">走進書房</h2>
+        </div>
+        <p class="section-hint">點擊一個格子，書才會走近你。</p>
+      </div>
+
+      <div class="study-stage">
+        <div class="stage-scroll">
+          <div class="bookcase-wrap">
+            <img class="bookcase-illustration" src="/assets/bookshelf-illustration.png" alt="" width="1792" height="1024">
+            <div class="bookshelf-top" id="bookshelf-top" aria-label="書架頂層擺設"></div>
+            <div class="bookshelf" id="bookshelf">
+              <div class="shelf-grid" id="shelf-grid" role="group" aria-label="全景書架"></div>
+            </div>
+          </div>
+        </div>
+        <div class="loading-card" id="loading-card" role="status">
+          <span class="loading-mark" aria-hidden="true"></span>
+          <p>正在推開書房的門…</p>
+        </div>
+        <div class="placeholder-note" id="placeholder-note" hidden>
+          <span>辨識說明</span>
+          光線不足或書脊模糊的格子會保留待核驗書籍；版本資訊以版權頁與封底照片為準。
+        </div>
+      </div>
+    </section>
+
+    <section class="about-section" id="about" aria-labelledby="about-title">
+      <div class="about-card">
+        <p class="eyebrow">A room that travels</p>
+        <h2 id="about-title">書房不必留在原地</h2>
+        <p>Museion 先整理藏書的版本、譯者、出版地與出版社，再把每一本書放回它原來的格子。未來，它會與 archive.wenxuanxu.uk 相連，讓紙上的藏書也慢慢成為可以閱讀的數位資源。</p>
+        <div class="about-links">
+          <a href="https://www.wenxuanxu.uk" target="_blank" rel="noreferrer">Wenxuan Xu 的主網站 <span aria-hidden="true">↗</span></a>
+          <span>archive.wenxuanxu.uk · 籌備中</span>
+        </div>
+      </div>
+      <div class="about-sketch" aria-hidden="true">
+        <svg viewBox="0 0 320 220">
+          <path d="M36 183h248M55 183V38h210v145M55 91h210M55 137h210M124 38v145M197 38v145" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+          <path d="M66 82V59h12v23m5 0V51h10v31m7 0V64h9v18M139 82V56h11v26m6 0V62h14v20m7 0V52h10v30M212 82V60h13v22m6 0V55h11v27m7 0V64h12v18M66 128V104h11v24m6 0V112h15v16m9 0V101h10v27m8 0V109h14v19M139 128V103h10v25m7 0V111h13v17m9 0V100h10v28M212 128V107h12v21m7 0V111h13v17m7 0V103h11v25M66 174v-22h13v22m7 0v-29h11v29m8 0v-19h15v19M139 174v-25h12v25m8 0v-31h13v31m8 0v-18h11v18M212 174v-27h12v27m8 0v-20h14v20m8 0v-25h10v25" fill="none" stroke="currentColor" stroke-width="2" opacity=".72"/>
+          <path d="M267 54c-12-18 5-29 13-34 1 15 8 25-13 34zm1 0c4-18 20-22 29-19-6 13-14 20-29 19" fill="none" stroke="currentColor" stroke-width="2"/>
+        </svg>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Wenxuan Xu's Museion</span>
+    <span>一個可以帶著走的安靜書房</span>
+    <span>© <span id="footer-year"></span> Wenxuan Xu</span>
+  </footer>
+
+  <div id="overlay-root"></div>
+  <div id="citation-tooltip" class="citation-tooltip" role="tooltip" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
