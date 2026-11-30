@@ -155,6 +155,18 @@ export function createMuseionServer(options = {}) {
         await handleAdmin(req, res, db, url);
         return;
       }
+      if (url.pathname === '/api/admin/import/copyright-page') {
+        const key = `copyright-ocr:${req.socket.remoteAddress}`;
+        if (!rateLimit(res, key, 6, 300_000, buckets)) return;
+        await handleAdmin(req, res, db, url);
+        return;
+      }
+      if (url.pathname === '/api/admin/books/import') {
+        const key = `book-import:${req.socket.remoteAddress}`;
+        if (!rateLimit(res, key, 30, 300_000, buckets)) return;
+        await handleAdmin(req, res, db, url);
+        return;
+      }
       if (url.pathname.startsWith('/api/admin/')) {
         await handleAdmin(req, res, db, url);
         return;

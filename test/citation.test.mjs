@@ -34,6 +34,11 @@ test('formats Chinese citations in the requested punctuation pattern', () => {
   assert.equal(citation, '村上春樹：《挪威的森林》，林少華譯，臺北：時報文化，1992。');
 });
 
+test('uses Chinese placeholders for an incomplete Chinese imprint', () => {
+  const citation = formatCitation({ title: '待訪書目', language: 'zh' });
+  assert.equal(citation, '佚名：《待訪書目》，出版地不詳：出版社不詳，出版年不詳。');
+});
+
 test('keeps an English edition in Chicago style even when its original title is CJK', () => {
   const text = formatCitation({ ...western, originalTitle: 'ねじまき鳥クロニクル' });
   assert.match(text, /^Murakami, Haruki\./);

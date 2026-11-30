@@ -151,16 +151,8 @@ function renderPanorama(library) {
   const columns = Math.max(1, ...shelves.map((shelf) => shelf.column + shelf.columnSpan - 1));
   const booksByShelf = new Map(shelves.map((shelf) => [shelf.id, library.books.filter((book) => book.shelfId === shelf.id).sort((a, b) => a.position - b.position)]));
   const ornamentsByShelf = new Map(shelves.map((shelf) => [shelf.id, library.ornaments.filter((ornament) => ornament.shelfId === shelf.id)]));
-  const rowWeights = [
-    [0.32, 1, 1.02, 1.04, 1.05, 1.1, 1.11],
-    [1, 1, 1, 1, 1, 1, 1],
-    [1, 1, 1, 1, 1, 1, 1],
-    [1, 1, 1, 1, 1, 1, 1],
-    [1, 1, 1, 1, 1, 1, 1],
-    [1, 1, 1, 1, 1, 1, 1],
-    [1, 1, 1, 1, 1, 1, 1],
-    [1, 1, 1, 1, 1, 1, 1],
-  ];
+  const columnWeights = [250, 267, 286, 297, 263, 255];
+  const rowWeights = [132, 129, 136, 130, 137, 148];
 
   const hasSpans = shelves.some((shelf) => (shelf.rowSpan || 1) !== 1 || (shelf.columnSpan || 1) !== 1);
   grid.replaceChildren();
@@ -175,6 +167,8 @@ function renderPanorama(library) {
     for (let column = 1; column <= columns; column += 1) {
       const stack = element('div', 'shelf-column');
       stack.dataset.column = String(column);
+      stack.style.flexGrow = String(columnWeights[column - 1] || 1);
+      stack.style.flexBasis = '0';
       columnStacks.set(column, stack);
     }
   }
@@ -189,39 +183,13 @@ function renderPanorama(library) {
     cell.dataset.shelfId = shelf.id;
     cell.dataset.row = String(shelf.row);
     cell.dataset.column = String(shelf.column);
-    cell.style.setProperty('--row-weight', String(rowWeights[shelf.column - 1]?.[shelf.row - 1] || 1));
+    cell.style.flexGrow = String(rowWeights[shelf.row - 1] || 1);
     if (hasSpans) {
       cell.style.gridRow = `${shelf.row} / span ${shelf.rowSpan || 1}`;
       cell.style.gridColumn = `${shelf.column} / span ${shelf.columnSpan || 1}`;
     }
     cell.setAttribute('aria-label', `展開${shelf.name}，共 ${books.length} 本書${animals.length ? `，${animals.length} 位小住客` : ''}`);
     cell.title = shelf.description || shelf.name;
-
-    if (books.length) {
-      const row = element('span', 'mini-books');
-      row.setAttribute('aria-hidden', 'true');
-      books.slice(0, 24).forEach((book, index) => {
-        const mini = element('span', 'mini-book');
-        mini.style.setProperty('--book-color', book.primaryColor || '#8b9a7b');
-        mini.style.setProperty('--mini-height', `${Math.max(48, Math.min(98, 48 + ((book.height || 220) - 160) / 3.2))}%`);
-        mini.style.setProperty('--mini-width', `${Math.max(7, Math.min(17, (book.thickness || 38) / 3.3))}px`);
-        mini.style.setProperty('--mini-lean', `${index % 7 === 6 ? -2 : index % 9 === 8 ? 2 : 0}deg`);
-        row.append(mini);
-      });
-      cell.append(row);
-    } else {
-      const empty = element('span', 'empty-cell', '·');
-      empty.setAttribute('aria-hidden', 'true');
-      cell.append(empty);
-    }
-
-    if (animals.length) {
-      const animal = element('img', 'mini-animal');
-      animal.src = animals[0].imageUrl || `/assets/animals/${animals[0].kind}.svg`;
-      animal.alt = '';
-      animal.addEventListener('error', () => { animal.hidden = true; }, { once: true });
-      cell.append(animal);
-    }
 
     const caption = element('span', 'cell-caption');
     caption.append(element('span', '', shelf.name));
@@ -253,18 +221,10 @@ function renderPanorama(library) {
       top.append(stack);
       return;
     }
-    const button = element('button', 'top-ornament');
+    const button = element('button', 'top-ornament is-baked');
     button.type = 'button';
     button.setAttribute('aria-label', `查看${ornament.name}`);
     button.title = ornament.message || ornament.name;
-    const image = element('img');
-    image.src = ornament.imageUrl || `/assets/ornaments/${ornament.kind}.svg`;
-    image.alt = '';
-    image.addEventListener('error', () => {
-      image.hidden = true;
-      button.append(element('span', 'animal-fallback', ornament.name.slice(0, 1)));
-    }, { once: true });
-    button.append(image);
     button.addEventListener('click', () => animateOrnament(button, ornament));
     top.append(button);
   });
@@ -337,6 +297,7 @@ function openShelf(shelfId, trigger) {
   if (animals.length) meta.append(element('span', '', `${animals.length} 位小住客`));
 
   const rowWrap = element('div', 'book-row-wrap');
+  rowWrap.classList.toggle('has-animals', animals.length > 0);
   const row = element('div', 'book-row');
   row.setAttribute('aria-label', `${shelf.name}的書脊`);
   if (!books.length) {
@@ -351,7 +312,10 @@ function openShelf(shelfId, trigger) {
     button.style.setProperty('--height', String(book.height || 220));
     button.style.setProperty('--thickness', String(book.thickness || 38));
     button.setAttribute('aria-label', `翻開《${book.spineTitle || book.title}》`);
-    const title = element('span', 'spine-title', book.spineTitle || book.title);
+    const titleText = book.spineTitle || book.title;
+    const title = element('span', 'spine-title', titleText);
+    title.classList.toggle('is-long', titleText.length > 9);
+    title.classList.toggle('is-very-long', titleText.length > 14);
     title.lang = book.language || '';
     button.append(title, element('span', 'spine-number', String(index + 1).padStart(2, '0')));
     bindCitation(button, book);
@@ -359,28 +323,33 @@ function openShelf(shelfId, trigger) {
     row.append(button);
   });
   rowWrap.append(row);
-  body.append(meta, rowWrap);
 
   if (animals.length) {
     const strip = element('div', 'shelf-animals');
-    strip.setAttribute('aria-label', '格子裡的小動物');
+    strip.setAttribute('aria-label', '站在書架上的小動物');
     animals.forEach((ornament) => {
-      const button = element('button', 'animal-chip');
+      const button = element('button', 'animal-chip shelf-resident');
       button.type = 'button';
       button.setAttribute('aria-label', `和${ornament.name}打招呼`);
       const image = element('img');
       image.src = ornament.imageUrl || `/assets/animals/${ornament.kind}.svg`;
       image.alt = '';
+      image.draggable = false;
       image.addEventListener('error', () => {
         image.hidden = true;
         button.prepend(element('span', 'animal-fallback', ornament.name.slice(0, 1)));
       }, { once: true });
-      button.append(image, element('span', '', ornament.name));
+      button.append(image, element('span', 'animal-name', ornament.name));
       button.addEventListener('click', () => animateOrnament(button, ornament));
       strip.append(button);
     });
-    body.append(strip);
+    rowWrap.append(strip);
   }
+
+  const hint = element('p', 'shelf-interaction-hint', animals.length
+    ? '懸停書脊查看引用；點擊書籍翻開詳情，也可以和書架上的小住客打招呼。'
+    : '懸停書脊查看引用；點擊書籍翻開完整資料。');
+  body.append(meta, rowWrap, hint);
 
   panel.append(header, body);
   overlay.append(panel);
@@ -550,6 +519,9 @@ function openBook(book, trigger) {
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-labelledby', 'book-dialog-title');
+  overlay.addEventListener('click', (event) => {
+    if (event.target === overlay) closeBook();
+  });
   const open = element('article', 'open-book');
   const cover = element('div', 'book-cover-page');
   cover.style.setProperty('--cover-color', book.primaryColor || '#8b9a7b');

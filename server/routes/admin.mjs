@@ -9,10 +9,11 @@ import {
   listShelves,
 } from '../db.mjs';
 import { requireUser } from '../auth.mjs';
-import { methodNotAllowed, readJson, sendJson } from '../http.mjs';
+import { methodNotAllowed, readJson, readMultipart, sendJson } from '../http.mjs';
 import { bookPayload, ornamentPayload, shelfPayload } from '../validation.mjs';
 import { lookupIsbn } from '../metadata.mjs';
 import { normalizeIsbn } from '../../shared/isbn.mjs';
+import { extractCopyrightFields, runCopyrightOcr } from '../copyright-page.mjs';
 
 const now = () => new Date().toISOString();
 
@@ -125,6 +126,56 @@ export async function handleAdmin(req, res, db, url) {
     const snapshot = librarySnapshot(db);
     res.setHeader('Content-Disposition', 'attachment; filename="museion-library.json"');
     return sendJson(res, 200, snapshot, { 'Content-Type': 'application/json; charset=utf-8' });
+  }
+
+  if (url.pathname === '/api/admin/import/copyright-page') {
+    if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
+    try {
+      const form = await readMultipart(req);
+      const file = form.files.find((entry) => entry.field === 'photo');
+      if (!file) return sendJson(res, 400, { error: '請選擇版權頁照片。' });
+      const recognition = await runCopyrightOcr(file);
+      return sendJson(res, 200, extractCopyrightFields(recognition));
+    } catch (error) {
+      return sendJson(res, 422, { error: error.message });
+    }
+  }
+
+  if (url.pathname === '/api/admin/books/import') {
+    if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
+    let body;
+    try {
+      body = await readJson(req, 5_000_000);
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+    if (!Array.isArray(body.books) || body.books.length === 0) return sendJson(res, 400, { error: '請提供非空的 books 陣列。' });
+    if (body.books.length > 5000) return sendJson(res, 400, { error: '每次最多匯入 5000 本書。' });
+    const payloads = [];
+    const issues = [];
+    body.books.forEach((item, index) => {
+      try {
+        payloads.push(bookPayload(item, null, db));
+      } catch (error) {
+        issues.push({ row: index + 1, error: error.message });
+      }
+    });
+    if (issues.length) return sendJson(res, 400, { error: '部分資料未通過校驗，未匯入任何書籍。', issues });
+
+    db.exec('BEGIN IMMEDIATE');
+    let books;
+    try {
+      books = payloads.map((payload) => insertBook(db, payload));
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+    return sendJson(res, 201, {
+      imported: books.length,
+      books,
+      results: books.map((book, index) => ({ row: index + 1, id: book.id, title: book.title, status: 'imported' })),
+    });
   }
 
   if (url.pathname === '/api/admin/books/lookup') {

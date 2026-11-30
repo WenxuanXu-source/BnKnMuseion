@@ -7,6 +7,8 @@ const defaultSite = {
   description: 'A quiet digital study for distant reading.',
 };
 
+const contentsApiLimit = 1_000_000;
+
 const now = () => new Date().toISOString();
 
 function clone(value) {
@@ -93,11 +95,20 @@ export class RepositoryLibraryStore {
     this.fetchImpl = fetchImpl;
     this.library = null;
     this.sha = null;
+    this.commitSha = null;
     this.lastCommit = null;
   }
 
   get repositoryPath() {
     return `/repos/${encodeURIComponent(this.owner)}/${encodeURIComponent(this.repo)}`;
+  }
+
+  get branchPath() {
+    return this.branch.split('/').map(encodeURIComponent).join('/');
+  }
+
+  get gitRefPath() {
+    return `${this.repositoryPath}/git/ref/heads/${this.branchPath}`;
   }
 
   get contentsPath() {
@@ -133,31 +144,97 @@ export class RepositoryLibraryStore {
     return { login: user.login, canPush: Boolean(repository.permissions?.push) };
   }
 
+  async loadViaGitData() {
+    const ref = await this.githubRequest(this.gitRefPath);
+    const commitSha = ref.object.sha;
+    const commit = await this.githubRequest(`${this.repositoryPath}/git/commits/${commitSha}`);
+    const tree = await this.githubRequest(`${this.repositoryPath}/git/trees/${commit.tree.sha}?recursive=1`);
+    const entry = (tree.tree || []).find((item) => item.path === this.path && item.type === 'blob');
+    if (!entry) {
+      const error = new Error('GitHub 尚無藏書檔案。');
+      error.status = 404;
+      throw error;
+    }
+    const blob = await this.githubRequest(`${this.repositoryPath}/git/blobs/${entry.sha}`);
+    this.library = normalizeLibrary(JSON.parse(decodeBase64(blob.content)));
+    this.sha = entry.sha;
+    this.commitSha = commitSha;
+    this.lastCommit = commitSha;
+    return clone(this.library);
+  }
+
   async load({ allowFallback = true } = {}) {
     let record;
     try {
       record = await this.githubRequest(`${this.repositoryPath}/contents/${this.contentsPath}?ref=${encodeURIComponent(this.branch)}`);
     } catch (error) {
-      if (error.status !== 404 || !allowFallback) throw error;
-      const response = await this.fetchImpl('/data/library.json', { headers: { Accept: 'application/json' } });
-      if (!response.ok) throw new Error('GitHub 尚無藏書檔案，也無法讀取內建藏書快照。');
-      this.library = normalizeLibrary(await response.json());
-      this.sha = null;
-      this.lastCommit = null;
-      return clone(this.library);
+      if (error.status === 404 && allowFallback) {
+        const response = await this.fetchImpl('/data/library.json', { headers: { Accept: 'application/json' } });
+        if (!response.ok) throw new Error('GitHub 尚無藏書檔案，也無法讀取內建藏書快照。');
+        this.library = normalizeLibrary(await response.json());
+        this.sha = null;
+        this.commitSha = null;
+        this.lastCommit = null;
+        return clone(this.library);
+      }
+      if (error.status === 403 && /too large|1 MB/i.test(error.message)) return this.loadViaGitData();
+      throw error;
     }
     if (Array.isArray(record) || record.type !== 'file') throw new Error('GitHub 藏書路徑不是單一檔案。');
+    if (record.size > contentsApiLimit || !record.content) return this.loadViaGitData();
     this.library = normalizeLibrary(JSON.parse(decodeBase64(record.content)));
     this.sha = record.sha;
+    this.commitSha = null;
     this.lastCommit = record.sha;
     return clone(this.library);
   }
 
+  async saveViaGitData(normalized, serialized, message) {
+    const ref = await this.githubRequest(this.gitRefPath);
+    const parentSha = ref.object.sha;
+    const parent = await this.githubRequest(`${this.repositoryPath}/git/commits/${parentSha}`);
+    const blob = await this.githubRequest(`${this.repositoryPath}/git/blobs`, {
+      method: 'POST',
+      body: JSON.stringify({ content: encodeBase64(serialized), encoding: 'base64' }),
+    });
+    const tree = await this.githubRequest(`${this.repositoryPath}/git/trees`, {
+      method: 'POST',
+      body: JSON.stringify({
+        base_tree: parent.tree.sha,
+        tree: [{ path: this.path, mode: '100644', type: 'blob', sha: blob.sha }],
+      }),
+    });
+    const commit = await this.githubRequest(`${this.repositoryPath}/git/commits`, {
+      method: 'POST',
+      body: JSON.stringify({ message: message.slice(0, 200), tree: tree.sha, parents: [parentSha] }),
+    });
+    try {
+      await this.githubRequest(`${this.repositoryPath}/git/refs/heads/${this.branchPath}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ sha: commit.sha, force: false }),
+      });
+    } catch (error) {
+      if (error.status === 409 || error.status === 422) {
+        throw new Error('GitHub 檔案已被其他工作階段更新。請重新載入藏書後再儲存，避免覆蓋最新內容。');
+      }
+      throw error;
+    }
+    this.library = normalized;
+    this.sha = blob.sha;
+    this.commitSha = commit.sha;
+    this.lastCommit = commit.sha;
+    return clone(normalized);
+  }
+
   async save(library, message) {
     const normalized = normalizeLibrary(library);
+    const serialized = `${JSON.stringify(normalized, null, 2)}\n`;
+    if (new TextEncoder().encode(serialized).length > contentsApiLimit) {
+      return this.saveViaGitData(normalized, serialized, message);
+    }
     const body = {
       message: message.slice(0, 200),
-      content: encodeBase64(`${JSON.stringify(normalized, null, 2)}\n`),
+      content: encodeBase64(serialized),
       branch: this.branch,
       ...(this.sha ? { sha: this.sha } : {}),
     };
@@ -175,6 +252,7 @@ export class RepositoryLibraryStore {
     }
     this.library = normalized;
     this.sha = record.content.sha;
+    this.commitSha = record.commit.sha;
     this.lastCommit = record.commit.sha;
     return clone(normalized);
   }
@@ -222,6 +300,36 @@ export class RepositoryLibraryStore {
         });
       }, 'Reorder Museion books');
       return { books: this.library.books };
+    }
+
+    if (url.pathname === '/api/admin/books/import' && method === 'POST') {
+      if (!Array.isArray(body.books) || body.books.length === 0) throw new Error('請提供非空的 books 陣列。');
+      if (body.books.length > 5000) throw new Error('每次最多匯入 5000 本書。');
+      if (!this.library) await this.load();
+      const payloads = [];
+      const issues = [];
+      body.books.forEach((item, index) => {
+        try {
+          payloads.push(bookPayload(item, null, shelfDb(this.library)));
+        } catch (error) {
+          issues.push({ row: index + 1, error: error.message });
+        }
+      });
+      if (issues.length) {
+        const error = new Error('部分資料未通過校驗，未匯入任何書籍。');
+        error.issues = issues;
+        throw error;
+      }
+      const books = await this.mutate((library) => payloads.map((payload) => {
+        const created = withCitations({ id: crypto.randomUUID(), ...payload, createdAt: now(), updatedAt: now() });
+        library.books.push(created);
+        return created;
+      }), `Import ${payloads.length} Museion books`);
+      return {
+        imported: books.length,
+        books,
+        results: books.map((book, index) => ({ row: index + 1, id: book.id, title: book.title, status: 'imported' })),
+      };
     }
 
     const shelfMatch = url.pathname.match(/^\/api\/admin\/shelves(?:\/([^/]+))?$/);

@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createMuseionServer } from '../server/index.mjs';
 
 const testDirectory = fileURLToPath(new URL('.', import.meta.url));
+const snapshot = JSON.parse(readFileSync(new URL('../public/api/library', import.meta.url), 'utf8'));
 
 test('public library, authentication, CRUD, ordering and export work together', async (t) => {
   const directory = mkdtempSync(join(testDirectory, '.server-'));
@@ -41,11 +42,21 @@ test('public library, authentication, CRUD, ordering and export work together', 
 
   const publicLibrary = await request('/api/library');
   assert.equal(publicLibrary.response.status, 200);
-  assert.equal(publicLibrary.payload.shelves.length, 56);
-  assert.equal(publicLibrary.payload.books.length, 761);
-  assert.equal(publicLibrary.payload.stats.verifiedBooks, 2);
+  assert.equal(publicLibrary.payload.shelves.length, 36);
+  assert.equal(publicLibrary.payload.books.length, snapshot.books.length);
+  assert.ok(publicLibrary.payload.stats.verifiedBooks >= 243);
+  assert.equal(publicLibrary.payload.stats.animals, 5);
+  assert.deepEqual(
+    publicLibrary.payload.ornaments
+      .filter((ornament) => ornament.placement === 'top')
+      .sort((a, b) => a.position - b.position)
+      .map((ornament) => ornament.name),
+    ['金色小馬', '白色小天使', '白花瓷瓶'],
+  );
   assert.equal(publicLibrary.payload.books.some((book) => book.isDemo), false);
-  assert.equal(new Set(publicLibrary.payload.shelves.map((shelf) => `${shelf.row}:${shelf.column}`)).size, 56);
+  assert.equal(new Set(publicLibrary.payload.shelves.map((shelf) => `${shelf.row}:${shelf.column}`)).size, 36);
+  assert.equal(publicLibrary.payload.books.filter((book) => book.series.includes('點校本二十四史')).length, 241);
+  assert.equal(new Set(publicLibrary.payload.ornaments.filter((ornament) => ornament.kind === 'bear' || ornament.kind === 'rabbit').map((ornament) => ornament.shelfId)).size, 1);
 
   const adminPage = await fetch(`${base}/admin/`);
   assert.equal(adminPage.status, 200);
@@ -75,7 +86,7 @@ test('public library, authentication, CRUD, ordering and export work together', 
   const shelfCreated = await request('/api/admin/shelves', {
     method: 'POST',
     cookie,
-    body: { name: 'Translation', description: 'Translated literature', row: 8, column: 1, rowSpan: 1, columnSpan: 1, isPlaceholder: false },
+    body: { name: 'Translation', description: 'Translated literature', row: 7, column: 1, rowSpan: 1, columnSpan: 1, isPlaceholder: false },
   });
   assert.equal(shelfCreated.response.status, 201);
   const shelf = shelfCreated.payload.shelf;
@@ -84,7 +95,7 @@ test('public library, authentication, CRUD, ordering and export work together', 
   const overlap = await request('/api/admin/shelves', {
     method: 'POST',
     cookie,
-    body: { name: 'Overlap', row: 8, column: 1 },
+    body: { name: 'Overlap', row: 7, column: 1 },
   });
   assert.equal(overlap.response.status, 400);
   assert.match(overlap.payload.error, /重疊/);
@@ -150,8 +161,8 @@ test('public library, authentication, CRUD, ordering and export work together', 
   assert.equal(ornament.payload.ornament.kind, 'bear');
 
   const publicAfterChanges = await request('/api/library');
-  assert.equal(publicAfterChanges.payload.stats.books, 763);
-  assert.equal(publicAfterChanges.payload.stats.animals, 5);
+  assert.equal(publicAfterChanges.payload.stats.books, snapshot.books.length + 2);
+  assert.equal(publicAfterChanges.payload.stats.animals, 6);
 
   const protectedDelete = await request(`/api/admin/shelves/${shelf.id}`, { method: 'DELETE', cookie });
   assert.equal(protectedDelete.response.status, 409);

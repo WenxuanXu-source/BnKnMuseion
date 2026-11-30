@@ -18,10 +18,10 @@ function plainCreatorName(creator) {
   return creator.name || creator.fullName || [creator.given, creator.family].filter(Boolean).join(' ');
 }
 
-function yearOf(book) {
+function yearOf(book, fallback = 'n.d.') {
   const value = book.publicationYear || book.publicationDate || '';
   const match = String(value).match(/\d{4}/);
-  return match ? match[0] : 'n.d.';
+  return match ? match[0] : fallback;
 }
 
 function isChinese(book) {
@@ -42,11 +42,12 @@ export function citationData(book) {
   const plainAuthors = (book.authors || []).map(plainCreatorName).filter(Boolean).join('、');
   const plainTranslators = (book.translators || []).map(plainCreatorName).filter(Boolean).join('、');
   const title = book.title || 'Untitled';
-  const place = book.publicationPlace || 'n.p.';
-  const publisher = book.publisher || 'n.p.';
-  const year = yearOf(book);
+  const chinese = isChinese(book);
+  const place = book.publicationPlace || (chinese ? '出版地不詳' : 'n.p.');
+  const publisher = book.publisher || (chinese ? '出版社不詳' : 'n.p.');
+  const year = yearOf(book, chinese ? '出版年不詳' : 'n.d.');
 
-  if (isChinese(book)) {
+  if (chinese) {
     const translatorPart = plainTranslators ? `，${plainTranslators}譯` : '';
     return `${plainAuthors || '佚名'}：《${title}》${translatorPart}，${place}：${publisher}，${year}。`;
   }

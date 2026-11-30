@@ -80,7 +80,7 @@ export function bookPayload(input, existing = null, db = null) {
     pages: input.pages ? integer(input.pages, 0, 0, 100000) : null,
     physicalDescription: optionalText(input.physicalDescription, 500),
     series: optionalText(input.series, 300),
-    primaryColor: color(input.primaryColor, existing?.primaryColor),
+    primaryColor: color(input.primaryColor, existing?.primaryColor || '#8b9a7b'),
     textColor: color(input.textColor, existing?.textColor || '#fffaf0'),
     height: integer(input.height, existing?.height || 220, 80, 500),
     thickness: integer(input.thickness, existing?.thickness || 38, 12, 160),

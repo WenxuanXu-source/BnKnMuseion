@@ -89,6 +89,7 @@
         <button type="button" data-view="books">藏書</button>
         <button type="button" data-view="ornaments">小物件</button>
         <button type="button" data-view="verify">版本核驗</button>
+        <button type="button" data-view="import">匯入書籍</button>
       </nav>
 
       <main class="admin-main">
@@ -175,6 +176,55 @@
                 <li>核對頁數或物理描述，並記錄資料來源。</li>
               </ul>
               <p class="muted">套用候選資料後只會標為「需要覆核」；你仍須逐項確認，才能改為「已核驗」。</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="admin-view" id="view-import" data-view-panel="import" hidden>
+          <div class="view-heading">
+            <div><p class="eyebrow">Bring books home</p><h1>匯入書籍</h1><p class="muted">版權頁照片先辨識、再由你確認；CSV 與 JSON 在寫入前逐列校驗。</p></div>
+          </div>
+          <div class="import-layout">
+            <article class="panel import-panel">
+              <h2>版權頁拍照辨識</h2>
+              <p class="muted">照片只送到正在使用的 Museion 伺服器，由本機 RapidOCR 處理；不會上傳到第三方 OCR 服務。</p>
+              <p class="notice" id="ocr-mode-notice" hidden>GitHub 倉庫模式不連接 Museion 伺服器，因此不提供本機 OCR。請切換本地密碼模式使用拍照匯入。</p>
+              <div class="photo-inputs">
+                <label class="field"><span>選擇版權頁照片</span><input id="ocr-photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+                <label class="field"><span>或直接拍照</span><input id="ocr-camera" type="file" accept="image/*" capture="environment"></label>
+              </div>
+              <label class="field"><span>辨識後放入</span><select id="ocr-shelf" name="shelfId"><option value="">不指定格子</option></select></label>
+              <button class="button primary full" id="ocr-analyze" type="button">辨識並取出欄位</button>
+              <div class="lookup-message" id="ocr-status" role="status"></div>
+              <div id="ocr-result" hidden>
+                <div class="ocr-result-layout">
+                  <img class="ocr-preview" id="ocr-preview" alt="剛上傳的版權頁預覽">
+                  <div>
+                    <h3>候選欄位</h3>
+                    <dl class="ocr-fields" id="ocr-fields"></dl>
+                    <ul class="import-warnings" id="ocr-warnings"></ul>
+                    <button class="button secondary" id="ocr-to-form" type="button">帶入藏書表單人工確認</button>
+                  </div>
+                </div>
+                <details class="ocr-text-details"><summary>查看 OCR 原始文字</summary><pre id="ocr-text"></pre></details>
+              </div>
+            </article>
+
+            <article class="panel import-panel">
+              <h2>CSV / JSON 批量匯入</h2>
+              <p class="muted">必填欄位為「書名」。格子可填名稱或 ID；未填順序時依匯入順序排列。任何一列有錯，整批都不寫入。</p>
+              <label class="field"><span>選擇 CSV 或 JSON 檔</span><input id="bulk-file" type="file" accept=".csv,.json,application/json,text/csv"></label>
+              <label class="field"><span>或直接貼上內容</span><textarea id="bulk-source" rows="6" spellcheck="false" placeholder="書名,著者,ISBN-13,出版社,出版年,格子"></textarea></label>
+              <label class="field"><span>未指定格子時使用</span><select id="bulk-default-shelf" name="shelfId"><option value="">不指定格子</option></select></label>
+              <div class="import-actions">
+                <button class="button secondary" id="bulk-preview" type="button">檢查並預覽</button>
+                <button class="button ghost" id="bulk-template" type="button">下載 CSV 範本</button>
+              </div>
+              <div class="lookup-message" id="bulk-status" role="status"></div>
+              <div id="bulk-result" hidden>
+                <div class="table-wrap bulk-table-wrap"><table class="data-table bulk-table"><thead><tr><th>列</th><th>書名</th><th>ISBN</th><th>格子</th><th>結果</th></tr></thead><tbody id="bulk-result-body"></tbody></table></div>
+                <button class="button primary full" id="bulk-import" type="button" disabled>確認匯入</button>
+              </div>
             </article>
           </div>
         </section>

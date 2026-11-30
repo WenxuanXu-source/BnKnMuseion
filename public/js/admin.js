@@ -1,5 +1,6 @@
 import { lookupIsbn } from './metadata.js';
 import { RepositoryLibraryStore } from './repository-store.js';
+import { csvTemplate, parseBulkImport } from './bulk-import.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -19,6 +20,8 @@ const state = {
   view: 'overview',
   bookLookupToken: 0,
   standaloneLookupToken: 0,
+  ocrCandidate: null,
+  bulkRecords: [],
 };
 
 const statusLabels = {
@@ -65,9 +68,10 @@ async function api(path, options = {}) {
     }
   }
 
+  const formData = options.body instanceof FormData;
   const response = await fetch(path, {
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}) },
+    headers: { Accept: 'application/json', ...(options.body && !formData ? { 'Content-Type': 'application/json' } : {}) },
     ...options,
   });
   let payload = null;
@@ -374,6 +378,7 @@ function renderAll() {
   renderShelves();
   renderBooks();
   renderOrnaments();
+  updateImportMode();
 }
 
 async function refreshLibrary() {
@@ -796,6 +801,196 @@ async function standaloneLookup(event) {
   }
 }
 
+function updateImportMode() {
+  const repositoryMode = state.mode === 'repository';
+  $('#ocr-mode-notice').hidden = !repositoryMode;
+  $('#ocr-analyze').disabled = repositoryMode;
+  $('#ocr-photo').disabled = repositoryMode;
+  $('#ocr-camera').disabled = repositoryMode;
+  $('#ocr-shelf').disabled = repositoryMode;
+}
+
+function clearOcrResult() {
+  state.ocrCandidate = null;
+  $('#ocr-result').hidden = true;
+  $('#ocr-preview').removeAttribute('src');
+  $('#ocr-fields').replaceChildren();
+  $('#ocr-warnings').replaceChildren();
+  $('#ocr-text').textContent = '';
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolvePromise, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolvePromise(String(reader.result));
+    reader.onerror = () => reject(new Error('無法讀取照片。'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderOcrResult(result, previewUrl) {
+  state.ocrCandidate = result;
+  const fields = result.fields || {};
+  const labels = {
+    title: '書名',
+    authors: '著者',
+    translators: '譯者',
+    isbn13: 'ISBN-13',
+    isbn10: 'ISBN-10',
+    publisher: '出版社',
+    publicationPlace: '出版地',
+    publicationYear: '出版年',
+    publicationDate: '出版日期',
+    edition: '版次',
+    pages: '頁數',
+  };
+  const fieldList = $('#ocr-fields');
+  fieldList.replaceChildren();
+  for (const [key, label] of Object.entries(labels)) {
+    const value = fields[key];
+    const display = Array.isArray(value) ? creatorDisplay(value) : value;
+    if (display === undefined || display === null || display === '') continue;
+    fieldList.append(element('dt', '', label), element('dd', '', display));
+  }
+  if (!fieldList.childElementCount) fieldList.append(element('dt', '', '狀態'), element('dd', '', '未找到明確欄位，請查看原始文字後手動輸入。'));
+  const warnings = $('#ocr-warnings');
+  warnings.replaceChildren();
+  (result.warnings || []).forEach((warning) => warnings.append(element('li', '', warning)));
+  $('#ocr-preview').src = previewUrl;
+  $('#ocr-text').textContent = result.text || '（沒有辨識到文字）';
+  $('#ocr-result').hidden = false;
+  lookupMessage($('#ocr-status'), `辨識完成，共 ${result.text ? result.text.split('\n').length : 0} 行。請核對後帶入表單。`);
+}
+
+async function analyzeCopyrightPage() {
+  if (state.mode === 'repository') return;
+  const file = $('#ocr-photo').files[0] || $('#ocr-camera').files[0];
+  if (!file) {
+    lookupMessage($('#ocr-status'), '請先選擇或拍攝一張版權頁照片。', 'error');
+    return;
+  }
+  if (file.size > 12_000_000) {
+    lookupMessage($('#ocr-status'), '照片請小於 12 MB。', 'error');
+    return;
+  }
+  const button = $('#ocr-analyze');
+  button.disabled = true;
+  clearOcrResult();
+  lookupMessage($('#ocr-status'), '正在進行本機 OCR；首次辨識可能需要較久…');
+  try {
+    const previewUrl = await readFileAsDataUrl(file);
+    const body = new FormData();
+    body.append('photo', file, file.name);
+    const result = await api('/api/admin/import/copyright-page', { method: 'POST', body });
+    renderOcrResult(result, previewUrl);
+  } catch (error) {
+    lookupMessage($('#ocr-status'), error.message, 'error');
+  } finally {
+    button.disabled = state.mode === 'repository';
+  }
+}
+
+function importOcrToBook() {
+  if (!state.ocrCandidate) return;
+  const fields = state.ocrCandidate.fields || {};
+  openBookDialog(null, {
+    ...fields,
+    source: fields.metadataSource,
+    sourceUrl: fields.metadataSourceUrl,
+  }, { shelfId: $('#ocr-shelf').value });
+}
+
+function resetBulkPreview() {
+  state.bulkRecords = [];
+  $('#bulk-result').hidden = true;
+  $('#bulk-result-body').replaceChildren();
+  $('#bulk-import').disabled = true;
+  $('#bulk-import').textContent = '確認匯入';
+}
+
+function renderBulkRecords(records) {
+  state.bulkRecords = records;
+  const body = $('#bulk-result-body');
+  body.replaceChildren();
+  let valid = 0;
+  records.forEach((record) => {
+    const book = record.book;
+    if (book) valid += 1;
+    const row = element('tr');
+    const shelf = state.library.shelves.find((entry) => entry.id === book?.shelfId);
+    row.append(
+      element('td', '', record.row),
+      element('td', '', book?.title || '—'),
+      element('td', '', book?.isbn13 || book?.isbn10 || '—'),
+      element('td', '', shelf?.name || (book ? '未歸格' : '—')),
+      element('td', record.error ? 'import-row-error' : 'import-row-ok', record.error || '可匯入'),
+    );
+    body.append(row);
+  });
+  const issues = records.length - valid;
+  $('#bulk-result').hidden = false;
+  $('#bulk-import').disabled = issues > 0 || valid === 0;
+  $('#bulk-import').textContent = `確認匯入 ${valid} 本書`;
+  lookupMessage($('#bulk-status'), issues
+    ? `${valid} 列可匯入，${issues} 列有錯；請修正後重新預覽。目前不會寫入任何書籍。`
+    : `${valid} 本書全部通過前端校驗；確認後仍會由伺服器再驗證一次。`, issues ? 'error' : '');
+}
+
+async function previewBulkImport() {
+  const file = $('#bulk-file').files[0];
+  if (file && file.size > 5_000_000) {
+    resetBulkPreview();
+    lookupMessage($('#bulk-status'), '匯入檔案請小於 5 MB。', 'error');
+    return;
+  }
+  try {
+    const source = file ? await file.text() : $('#bulk-source').value;
+    const records = parseBulkImport(source, {
+      shelves: state.library.shelves,
+      defaultShelfId: $('#bulk-default-shelf').value,
+    });
+    renderBulkRecords(records);
+  } catch (error) {
+    resetBulkPreview();
+    lookupMessage($('#bulk-status'), error.message, 'error');
+  }
+}
+
+async function submitBulkImport() {
+  const records = state.bulkRecords;
+  if (!records.length || records.some((record) => record.error)) return;
+  const button = $('#bulk-import');
+  button.disabled = true;
+  lookupMessage($('#bulk-status'), '正在驗證並寫入整批書籍…');
+  try {
+    const result = await api('/api/admin/books/import', {
+      method: 'POST',
+      body: JSON.stringify({ books: records.map((record) => record.book) }),
+    });
+    resetBulkPreview();
+    $('#bulk-source').value = '';
+    $('#bulk-file').value = '';
+    await refreshLibrary();
+    lookupMessage($('#bulk-status'), `已匯入 ${result.imported} 本書。`);
+    showToast(`已匯入 ${result.imported} 本書。`);
+  } catch (error) {
+    const details = error.issues?.slice(0, 8).map((issue) => `第 ${issue.row} 列：${issue.error}`).join('；');
+    lookupMessage($('#bulk-status'), [error.message, details].filter(Boolean).join(' '), 'error');
+  } finally {
+    button.disabled = !state.bulkRecords.length || state.bulkRecords.some((record) => record.error);
+  }
+}
+
+function downloadCsvTemplate() {
+  const blob = new Blob([csvTemplate()], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'museion-books-template.csv';
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function openOrnamentDialog(ornament = null) {
   const dialog = $('#ornament-dialog');
   const form = $('#ornament-form');
@@ -913,6 +1108,23 @@ $('#book-form').addEventListener('keydown', (event) => {
   }
 });
 $('#standalone-lookup-form').addEventListener('submit', standaloneLookup);
+$('#ocr-analyze').addEventListener('click', analyzeCopyrightPage);
+$('#ocr-to-form').addEventListener('click', importOcrToBook);
+['#ocr-photo', '#ocr-camera'].forEach((selector) => $(selector).addEventListener('change', () => {
+  clearOcrResult();
+  lookupMessage($('#ocr-status'), '');
+}));
+$('#bulk-preview').addEventListener('click', previewBulkImport);
+$('#bulk-import').addEventListener('click', submitBulkImport);
+$('#bulk-template').addEventListener('click', downloadCsvTemplate);
+['#bulk-file', '#bulk-source', '#bulk-default-shelf'].forEach((selector) => $(selector).addEventListener('change', () => {
+  resetBulkPreview();
+  lookupMessage($('#bulk-status'), '內容已變更，請重新檢查預覽。');
+}));
+$('#bulk-source').addEventListener('input', () => {
+  resetBulkPreview();
+  lookupMessage($('#bulk-status'), '內容已變更，請重新檢查預覽。');
+});
 $('#book-search').addEventListener('input', renderBooks);
 $('#book-shelf-filter').addEventListener('change', renderBooks);
 $('#book-status-filter').addEventListener('change', renderBooks);
