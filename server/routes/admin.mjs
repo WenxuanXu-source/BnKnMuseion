@@ -31,19 +31,19 @@ function insertShelf(db, payload) {
   const id = randomUUID();
   const timestamp = now();
   db.prepare(`
-    INSERT INTO shelves (id, name, description, row_index, column_index, row_span, column_span,
+    INSERT INTO shelves (id, name, theme, description, row_index, column_index, row_span, column_span,
       reference_photo, is_placeholder, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(id, payload.name, payload.description, payload.row, payload.column, payload.rowSpan,
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, payload.name, payload.theme, payload.description, payload.row, payload.column, payload.rowSpan,
     payload.columnSpan, payload.referencePhoto, Number(payload.isPlaceholder), timestamp, timestamp);
   return getShelf(db, id);
 }
 
 function updateShelf(db, id, payload) {
   db.prepare(`
-    UPDATE shelves SET name = ?, description = ?, row_index = ?, column_index = ?, row_span = ?,
+    UPDATE shelves SET name = ?, theme = ?, description = ?, row_index = ?, column_index = ?, row_span = ?,
       column_span = ?, reference_photo = ?, is_placeholder = ?, updated_at = ? WHERE id = ?
-  `).run(payload.name, payload.description, payload.row, payload.column, payload.rowSpan,
+  `).run(payload.name, payload.theme, payload.description, payload.row, payload.column, payload.rowSpan,
     payload.columnSpan, payload.referencePhoto, Number(payload.isPlaceholder), now(), id);
   return getShelf(db, id);
 }

@@ -144,8 +144,44 @@ function renderStats(library) {
   $('#stat-animals').textContent = library.stats.animals;
 }
 
+function shelfLabel(shelf) {
+  return shelf.theme || shelf.name || shelf.id;
+}
+
+function normalizeGrid(raw) {
+  if (!raw || !Array.isArray(raw.columns) || !Array.isArray(raw.rows)) return null;
+  const width = Number(raw.imageWidth);
+  const height = Number(raw.imageHeight);
+  if (!(width > 0) || !(height > 0)) return null;
+  const clean = (pair) => {
+    if (!Array.isArray(pair) || pair.length !== 2) return null;
+    const start = Number(pair[0]);
+    const end = Number(pair[1]);
+    return Number.isFinite(start) && Number.isFinite(end) && end > start ? [start, end] : null;
+  };
+  const columns = raw.columns.map(clean);
+  const rows = raw.rows.map(clean);
+  if (!columns.length || !rows.length || columns.includes(null) || rows.includes(null)) return null;
+  return { width, height, columns, rows };
+}
+
+function shelfRect(config, shelf) {
+  const columnStart = config.columns[shelf.column - 1];
+  const columnEnd = config.columns[shelf.column + (shelf.columnSpan || 1) - 2] || columnStart;
+  const rowStart = config.rows[shelf.row - 1];
+  const rowEnd = config.rows[shelf.row + (shelf.rowSpan || 1) - 2] || rowStart;
+  if (!columnStart || !columnEnd || !rowStart || !rowEnd) return null;
+  return {
+    left: (columnStart[0] / config.width) * 100,
+    top: (rowStart[0] / config.height) * 100,
+    width: ((columnEnd[1] - columnStart[0]) / config.width) * 100,
+    height: ((rowEnd[1] - rowStart[0]) / config.height) * 100,
+  };
+}
+
 function renderPanorama(library) {
   const grid = $('#shelf-grid');
+  const shelfFrame = $('#bookshelf');
   const top = $('#bookshelf-top');
   const shelves = [...library.shelves].sort((a, b) => a.row - b.row || a.column - b.column);
   const columns = Math.max(1, ...shelves.map((shelf) => shelf.column + shelf.columnSpan - 1));
@@ -153,16 +189,25 @@ function renderPanorama(library) {
   const ornamentsByShelf = new Map(shelves.map((shelf) => [shelf.id, library.ornaments.filter((ornament) => ornament.shelfId === shelf.id)]));
   const columnWeights = [250, 267, 286, 297, 263, 255];
   const rowWeights = [132, 129, 136, 130, 137, 148];
+  const gridConfig = normalizeGrid(library.grid);
+  const bounded = Boolean(gridConfig);
 
-  const hasSpans = shelves.some((shelf) => (shelf.rowSpan || 1) !== 1 || (shelf.columnSpan || 1) !== 1);
+  const hasSpans = !bounded && shelves.some((shelf) => (shelf.rowSpan || 1) !== 1 || (shelf.columnSpan || 1) !== 1);
   grid.replaceChildren();
   grid.classList.toggle('is-spanned', hasSpans);
+  grid.classList.toggle('is-bounded', bounded);
+  shelfFrame?.classList.toggle('is-bounded', bounded);
+  if (bounded) {
+    top.style.height = `${(gridConfig.rows[0][0] / gridConfig.height) * 100}%`;
+  } else {
+    top.style.removeProperty('height');
+  }
   if (hasSpans) {
     grid.style.setProperty('--columns', String(columns));
   } else {
     grid.style.removeProperty('--columns');
   }
-  const columnStacks = hasSpans ? null : new Map();
+  const columnStacks = (!bounded && !hasSpans) ? new Map() : null;
   if (columnStacks) {
     for (let column = 1; column <= columns; column += 1) {
       const stack = element('div', 'shelf-column');
@@ -183,20 +228,28 @@ function renderPanorama(library) {
     cell.dataset.shelfId = shelf.id;
     cell.dataset.row = String(shelf.row);
     cell.dataset.column = String(shelf.column);
-    cell.style.flexGrow = String(rowWeights[shelf.row - 1] || 1);
-    if (hasSpans) {
-      cell.style.gridRow = `${shelf.row} / span ${shelf.rowSpan || 1}`;
-      cell.style.gridColumn = `${shelf.column} / span ${shelf.columnSpan || 1}`;
+    const rect = bounded ? shelfRect(gridConfig, shelf) : null;
+    if (rect) {
+      cell.style.left = `${rect.left}%`;
+      cell.style.top = `${rect.top}%`;
+      cell.style.width = `${rect.width}%`;
+      cell.style.height = `${rect.height}%`;
+    } else {
+      cell.style.flexGrow = String(rowWeights[shelf.row - 1] || 1);
+      if (hasSpans) {
+        cell.style.gridRow = `${shelf.row} / span ${shelf.rowSpan || 1}`;
+        cell.style.gridColumn = `${shelf.column} / span ${shelf.columnSpan || 1}`;
+      }
     }
-    cell.setAttribute('aria-label', `展開${shelf.name}，共 ${books.length} 本書${animals.length ? `，${animals.length} 位小住客` : ''}`);
-    cell.title = shelf.description || shelf.name;
+    cell.setAttribute('aria-label', `展開${shelfLabel(shelf)}，共 ${books.length} 本書${animals.length ? `，${animals.length} 位小住客` : ''}`);
+    cell.title = shelf.description || shelfLabel(shelf);
 
     const caption = element('span', 'cell-caption');
-    caption.append(element('span', '', shelf.name));
+    caption.append(element('span', '', shelfLabel(shelf)));
     caption.append(element('small', '', `${books.length} 本`));
     cell.append(caption);
     cell.addEventListener('click', () => openShelf(shelf.id, cell));
-    if (hasSpans) grid.append(cell);
+    if (bounded || hasSpans) grid.append(cell);
     else stack.append(cell);
   }
   columnStacks?.forEach((stack) => grid.append(stack));
@@ -283,7 +336,7 @@ function openShelf(shelfId, trigger) {
 
   const header = element('div', 'shelf-panel-header');
   const heading = element('div');
-  heading.append(element('h2', '', shelf.name));
+  heading.append(element('h2', '', shelfLabel(shelf)));
   heading.id = 'shelf-dialog-title';
   heading.append(element('p', '', shelf.description || '從全景走近一格書架。'));
   const headerClose = closeButton(closeShelf);
@@ -299,7 +352,7 @@ function openShelf(shelfId, trigger) {
   const rowWrap = element('div', 'book-row-wrap');
   rowWrap.classList.toggle('has-animals', animals.length > 0);
   const row = element('div', 'book-row');
-  row.setAttribute('aria-label', `${shelf.name}的書脊`);
+  row.setAttribute('aria-label', `${shelfLabel(shelf)}的書脊`);
   if (!books.length) {
     row.append(element('div', 'empty-books', books.length ? '' : '這個格子還沒有藏書。'));
   }
@@ -465,7 +518,7 @@ function bookRows(book) {
     ['頁數', book.pages],
     ['物理描述', book.physicalDescription],
     ['叢書', book.series],
-    ['所在格子', shelf?.name || book.shelfId],
+    ['所在格子', shelf ? shelfLabel(shelf) : book.shelfId],
     ['主色', book.primaryColor],
     ['書脊文字色', book.textColor],
     ['高度／厚度', `${book.height || 220} mm / ${book.thickness || 38} mm`],

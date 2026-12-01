@@ -3,13 +3,18 @@ import { readFileSync } from 'node:fs';
 const snapshot = JSON.parse(readFileSync(new URL('../public/api/library', import.meta.url), 'utf8'));
 
 export function seedLibrary(db) {
+  if (snapshot.grid) {
+    db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+      .run('grid', JSON.stringify(snapshot.grid));
+  }
+
   const shelfCount = db.prepare('SELECT COUNT(*) AS count FROM shelves').get().count;
   if (shelfCount > 0) return;
 
   const insertShelf = db.prepare(`
-    INSERT INTO shelves (id, name, description, row_index, column_index, row_span, column_span,
+    INSERT INTO shelves (id, name, theme, description, row_index, column_index, row_span, column_span,
       reference_photo, is_placeholder, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const insertBook = db.prepare(`
     INSERT INTO books (id, shelf_id, title, spine_title, original_title, subtitle, isbn13, isbn10,
@@ -31,6 +36,7 @@ export function seedLibrary(db) {
       insertShelf.run(
         shelf.id,
         shelf.name,
+        shelf.theme || '',
         shelf.description,
         shelf.row,
         shelf.column,

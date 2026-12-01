@@ -413,7 +413,7 @@ svg {
   position: relative;
   width: min(1440px, 100%);
   min-width: 820px;
-  aspect-ratio: 1280 / 853;
+  aspect-ratio: 1536 / 1024;
   margin: 0 auto;
 }
 
@@ -444,7 +444,7 @@ svg {
   position: absolute;
   inset: 0 0 auto;
   z-index: 5;
-  height: 12.427%;
+  height: 13.867%;
   pointer-events: none;
 }
 
@@ -461,18 +461,18 @@ svg {
 }
 
 .top-ornament:nth-child(1) {
-  left: 4.8%;
-  width: 11.8%;
+  left: 3.2%;
+  width: 13.5%;
 }
 
 .top-ornament:nth-child(2) {
-  left: 35.2%;
-  width: 11.6%;
+  left: 20.5%;
+  width: 10.5%;
 }
 
 .top-ornament:nth-child(3) {
-  left: 71.6%;
-  width: 10%;
+  left: 53.2%;
+  width: 10.5%;
 }
 
 .top-ornament.is-baked:hover,
@@ -500,6 +500,21 @@ svg {
   display: grid;
   grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr));
   grid-auto-rows: minmax(0, 1fr);
+}
+
+.shelf-grid.is-bounded {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.bookshelf.is-bounded {
+  inset: 0;
+}
+
+.shelf-grid.is-bounded .shelf-cell {
+  position: absolute;
+  margin: 0;
 }
 
 .shelf-column {

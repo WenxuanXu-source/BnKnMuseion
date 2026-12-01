@@ -38,6 +38,7 @@ export function shelfPayload(input, existing = null) {
   if (!name) throw new Error('格子名稱不可為空。');
   return {
     name,
+    theme: optionalText(input.theme, 120),
     description: optionalText(input.description, 1000),
     row: integer(input.row, existing?.row || 1, 1, 50),
     column: integer(input.column, existing?.column || 1, 1, 50),

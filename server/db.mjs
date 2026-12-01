@@ -8,6 +8,7 @@ const schema = `
 CREATE TABLE IF NOT EXISTS shelves (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
+  theme TEXT NOT NULL DEFAULT '',
   description TEXT NOT NULL DEFAULT '',
   row_index INTEGER NOT NULL,
   column_index INTEGER NOT NULL,
@@ -84,6 +85,11 @@ CREATE TABLE IF NOT EXISTS sessions (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT ''
+);
+
 CREATE INDEX IF NOT EXISTS idx_books_shelf ON books(shelf_id, position);
 CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
 `;
@@ -101,6 +107,7 @@ export function mapShelf(row) {
   return {
     id: row.id,
     name: row.name,
+    theme: row.theme || '',
     description: row.description,
     row: row.row_index,
     column: row.column_index,
@@ -174,6 +181,22 @@ export function mapOrnament(row) {
   };
 }
 
+function migrate(db) {
+  const columns = db.prepare('PRAGMA table_info(shelves)').all().map((row) => row.name);
+  if (!columns.includes('theme')) {
+    db.exec("ALTER TABLE shelves ADD COLUMN theme TEXT NOT NULL DEFAULT ''");
+  }
+}
+
+function backfillThemes(db) {
+  const rows = db.prepare("SELECT id, name, theme FROM shelves WHERE theme = ''").all();
+  const update = db.prepare('UPDATE shelves SET theme = ? WHERE id = ?');
+  for (const row of rows) {
+    const separator = row.name.indexOf(' · ');
+    update.run(separator === -1 ? row.name : row.name.slice(separator + 3), row.id);
+  }
+}
+
 export function openDatabase(path = 'data/library.sqlite') {
   const absolutePath = resolve(path);
   mkdirSync(dirname(absolutePath), { recursive: true });
@@ -181,7 +204,9 @@ export function openDatabase(path = 'data/library.sqlite') {
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(schema);
+  migrate(db);
   seedLibrary(db);
+  backfillThemes(db);
   return db;
 }
 
@@ -210,12 +235,14 @@ export function getOrnament(db, id) {
 }
 
 export function librarySnapshot(db) {
+  const gridRow = db.prepare("SELECT value FROM settings WHERE key = 'grid'").get();
   return {
     site: {
       title: "Wenxuan Xu's Museion",
       domain: 'museion.wenxuanxu.uk',
       description: 'A quiet digital study for distant reading.',
     },
+    grid: parseJson(gridRow?.value, null),
     shelves: listShelves(db),
     books: listBooks(db),
     ornaments: listOrnaments(db),
